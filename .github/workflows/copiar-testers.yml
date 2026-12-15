@@ -1,0 +1,25 @@
+# Cada 15 min copia los nombres nuevos de la API de testers (mapa de pruebas) a testers.txt.
+# Solo SUMA nombres: para quitar a alguien hay que borrarlo aquí Y en la API (C:\PaintTesters\datos\testers.json).
+name: Copiar testers de la API
+on:
+  schedule: [{ cron: '*/15 * * * *' }]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  copiar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Juntar la lista
+        run: |
+          curl -fsS -m 30 https://paint-testers.yutopiaforge.com/lista -o api.txt || { echo "API sin respuesta"; exit 0; }
+          cat testers.txt api.txt | tr -d '\r' | sed 's/^[ \t]*//;s/[ \t]*$//' | grep -v '^$' | grep -v '^#' | awk '!vistos[tolower($0)]++' > nuevo.txt
+          rm api.txt
+          if cmp -s nuevo.txt testers.txt; then echo "sin cambios"; rm nuevo.txt; exit 0; fi
+          mv nuevo.txt testers.txt
+          git config user.name "lista-testers"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add testers.txt
+          git commit -m "testers: nombres nuevos del mapa de pruebas"
+          git push
